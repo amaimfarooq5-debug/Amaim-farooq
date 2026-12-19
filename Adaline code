@@ -1,0 +1,473 @@
+{
+  "nbformat": 4,
+  "nbformat_minor": 0,
+  "metadata": {
+    "colab": {
+      "provenance": [],
+      "authorship_tag": "ABX9TyP2P1z8gLZ+YoJYh8LFIJIc",
+      "include_colab_link": true
+    },
+    "kernelspec": {
+      "name": "python3",
+      "display_name": "Python 3"
+    },
+    "language_info": {
+      "name": "python"
+    }
+  },
+  "cells": [
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "view-in-github",
+        "colab_type": "text"
+      },
+      "source": [
+        "<a href=\"https://colab.research.google.com/github/amaimfarooq5-debug/Amaim-farooq/blob/main/Adaline%20code\" target=\"_parent\"><img src=\"https://colab.research.google.com/assets/colab-badge.svg\" alt=\"Open In Colab\"/></a>"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "b3PerxGookO2"
+      },
+      "outputs": [],
+      "source": [
+        "import torch\n",
+        "import matplotlib as pyplot\n",
+        "import pandas as pd\n",
+        "from sklearn.datasets import load_diabetes"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "# from google.colab import files\n",
+        "# uploaded = files"
+      ],
+      "metadata": {
+        "id": "EhKL0Sjtp51l"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "# import os\n",
+        "# ddataset_path = \"/content/\"\n",
+        "\n",
+        "# print(os.listdir(dataset_path))"
+      ],
+      "metadata": {
+        "id": "2THF4s7sA_PE"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "df = pd.read_csv(\"/content/diabetes_patients_data__.csv\")\n",
+        "df = df.iloc[0:10]"
+      ],
+      "metadata": {
+        "id": "Ec84p0pxWZ1w"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "feature_cols = ['age' ,'gender' , 'bmi' , 'bp' , 's1' , 's2' , 's3' , 's4' , 's5' , 's6' ]\n",
+        "X = torch.tensor(df[feature_cols].values.astype(float), dtype = torch.float32)\n",
+        "y = torch.tensor(df['target'].values.astype(float), dtype = torch.float32)\n",
+        "\n",
+        "print('X Shape', X.shape)\n",
+        "print('y Shape', y.shape )\n",
+        "\n",
+        "torch.manual_seed(123)\n",
+        "shuffle_idx = torch.randperm(y.size(0) , dtype = torch.long)\n",
+        "\n",
+        "X,y = X[shuffle_idx], y[shuffle_idx]\n",
+        "percent70 = int(shuffle_idx.size(0)*0.7)\n",
+        "\n",
+        "X_train, X_test = X[:percent70], X[percent70:]\n",
+        "y_train, y_test = y[:percent70], y[percent70:]\n",
+        "\n",
+        "mu,std = X_train.mean(dim=0) , X_train.std(dim=0)\n",
+        "X_train = (X_train - mu)/std\n",
+        "X_test = (X_test-mu)/std"
+      ],
+      "metadata": {
+        "id": "_AkvetZalfQT",
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "outputId": "01b4a4cc-646f-43db-d891-bf9548431faa"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "X Shape torch.Size([10, 10])\n",
+            "y Shape torch.Size([10])\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "class LinearRegression():\n",
+        "  def __init__(self, num_features):\n",
+        "    self.num_features = num_features\n",
+        "    self.weights = torch.zeros(num_features, 1, dtype = torch.float)\n",
+        "    self.bias = torch.zeros(1, dtype = torch.float)\n",
+        "\n",
+        "  def forward(self, x):\n",
+        "    netinputs = torch.add(torch.mm(x, self.weights), self.bias)\n",
+        "    activations = netinputs\n",
+        "    return activations.view(-1)\n",
+        "\n",
+        "  def backward(self, x, yhat, y):\n",
+        "    grad_loss_yhat = 2 * (yhat - y)\n",
+        "\n",
+        "    grad_yhat_w = -x\n",
+        "    grad_yhat_b = -1.0\n",
+        "\n",
+        "    grad_loss_weights = torch.mm(grad_yhat_w.t(), grad_loss_yhat.view(-1, 1)) / y.size(0)\n",
+        "    grad_loss_bias = torch.sum(grad_yhat_b * grad_loss_yhat) / y.size(0)\n",
+        "    return (-1) * grad_loss_weights, (-1) * grad_loss_bias"
+      ],
+      "metadata": {
+        "id": "3vpkVFbhflyT"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "def loss(yhat, y):\n",
+        "  return torch.mean((yhat - y) ** 2)\n",
+        "\n",
+        "def train(model, x, y, num_epochs, learning_rate=0.01, seed=123, minibatch_size=10):\n",
+        "  cost = []\n",
+        "  torch.manual_seed(seed)\n",
+        "  for e in range(num_epochs):\n",
+        "    shuffle_idx = torch.randperm(y.size(0), dtype=torch.long)\n",
+        "    minibatches = torch.split(shuffle_idx, minibatch_size)\n",
+        "\n",
+        "    for minibatch_idx in minibatches:\n",
+        "      yhat = model.forward(x[minibatch_idx])\n",
+        "      negative_grad_w, negative_grad_b = model.backward(x[minibatch_idx], yhat, y[minibatch_idx])\n",
+        "\n",
+        "      model.weights += learning_rate * negative_grad_w\n",
+        "      model.bias += learning_rate * negative_grad_b\n",
+        "\n",
+        "      minibatch_loss = loss(yhat, y[minibatch_idx])\n",
+        "      print('    Minibatch MSE: %.3f' % minibatch_loss)\n",
+        "\n",
+        "    yhat = model.forward(x)\n",
+        "    curr_loss = loss(yhat, y)\n",
+        "    print('Epoch: %03d' % (e + 1), end=\"\")\n",
+        "    print(' | MSE: %.5f' % curr_loss)\n",
+        "    cost.append(curr_loss.item() if hasattr(curr_loss, 'item') else curr_loss)\n",
+        "\n",
+        "  return cost"
+      ],
+      "metadata": {
+        "id": "zaqtcK8RXa1k"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "# from google.colab import drive\n",
+        "# drive.mount('/content/drive')"
+      ],
+      "metadata": {
+        "id": "_fddg9kKpm4W"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "import matplotlib.pyplot as plt\n",
+        "\n",
+        "model = LinearRegression(num_features=X_train.size(1))\n",
+        "cost = train(model, X_train, y_train,\n",
+        "             num_epochs=100,\n",
+        "             learning_rate=0.05)\n",
+        "plt.plot(range(len(cost)), cost)\n",
+        "plt.xlabel('Epochs')\n",
+        "plt.ylabel('mean square error')\n",
+        "plt.show()"
+      ],
+      "metadata": {
+        "id": "Zx-9jRkeXmcb",
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 1000
+        },
+        "outputId": "262da417-1528-4163-fb75-d5518fb43114"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "    Minibatch MSE: 17862.428\n",
+            "Epoch: 001 | MSE: 22153.11523\n",
+            "    Minibatch MSE: 22153.113\n",
+            "Epoch: 002 | MSE: 27691.83203\n",
+            "    Minibatch MSE: 27691.834\n",
+            "Epoch: 003 | MSE: 34977.61719\n",
+            "    Minibatch MSE: 34977.617\n",
+            "Epoch: 004 | MSE: 44787.72656\n",
+            "    Minibatch MSE: 44787.723\n",
+            "Epoch: 005 | MSE: 58369.58984\n",
+            "    Minibatch MSE: 58369.594\n",
+            "Epoch: 006 | MSE: 77779.17188\n",
+            "    Minibatch MSE: 77779.164\n",
+            "Epoch: 007 | MSE: 106482.27344\n",
+            "    Minibatch MSE: 106482.273\n",
+            "Epoch: 008 | MSE: 150430.98438\n",
+            "    Minibatch MSE: 150430.969\n",
+            "Epoch: 009 | MSE: 219999.37500\n",
+            "    Minibatch MSE: 219999.375\n",
+            "Epoch: 010 | MSE: 333480.34375\n",
+            "    Minibatch MSE: 333480.312\n",
+            "Epoch: 011 | MSE: 523420.56250\n",
+            "    Minibatch MSE: 523420.562\n",
+            "Epoch: 012 | MSE: 848128.62500\n",
+            "    Minibatch MSE: 848128.688\n",
+            "Epoch: 013 | MSE: 1412620.37500\n",
+            "    Minibatch MSE: 1412620.375\n",
+            "Epoch: 014 | MSE: 2406801.25000\n",
+            "    Minibatch MSE: 2406801.250\n",
+            "Epoch: 015 | MSE: 4175161.25000\n",
+            "    Minibatch MSE: 4175161.250\n",
+            "Epoch: 016 | MSE: 7344124.50000\n",
+            "    Minibatch MSE: 7344124.500\n",
+            "Epoch: 017 | MSE: 13054921.00000\n",
+            "    Minibatch MSE: 13054922.000\n",
+            "Epoch: 018 | MSE: 23389750.00000\n",
+            "    Minibatch MSE: 23389750.000\n",
+            "Epoch: 019 | MSE: 42152056.00000\n",
+            "    Minibatch MSE: 42152056.000\n",
+            "Epoch: 020 | MSE: 76295776.00000\n",
+            "    Minibatch MSE: 76295784.000\n",
+            "Epoch: 021 | MSE: 138544608.00000\n",
+            "    Minibatch MSE: 138544576.000\n",
+            "Epoch: 022 | MSE: 252192816.00000\n",
+            "    Minibatch MSE: 252192784.000\n",
+            "Epoch: 023 | MSE: 459908320.00000\n",
+            "    Minibatch MSE: 459908256.000\n",
+            "Epoch: 024 | MSE: 839875904.00000\n",
+            "    Minibatch MSE: 839875776.000\n",
+            "Epoch: 025 | MSE: 1535409152.00000\n",
+            "    Minibatch MSE: 1535409024.000\n",
+            "Epoch: 026 | MSE: 2809272064.00000\n",
+            "    Minibatch MSE: 2809272064.000\n",
+            "Epoch: 027 | MSE: 5143350272.00000\n",
+            "    Minibatch MSE: 5143350272.000\n",
+            "Epoch: 028 | MSE: 9421536256.00000\n",
+            "    Minibatch MSE: 9421536256.000\n",
+            "Epoch: 029 | MSE: 17265356800.00000\n",
+            "    Minibatch MSE: 17265356800.000\n",
+            "Epoch: 030 | MSE: 31649918976.00000\n",
+            "    Minibatch MSE: 31649912832.000\n",
+            "Epoch: 031 | MSE: 58034429952.00000\n",
+            "    Minibatch MSE: 58034429952.000\n",
+            "Epoch: 032 | MSE: 106437238784.00000\n",
+            "    Minibatch MSE: 106437230592.000\n",
+            "Epoch: 033 | MSE: 195244703744.00000\n",
+            "    Minibatch MSE: 195244703744.000\n",
+            "Epoch: 034 | MSE: 358202769408.00000\n",
+            "    Minibatch MSE: 358202769408.000\n",
+            "Epoch: 035 | MSE: 657251958784.00000\n",
+            "    Minibatch MSE: 657251827712.000\n",
+            "Epoch: 036 | MSE: 1206088105984.00000\n",
+            "    Minibatch MSE: 1206087974912.000\n",
+            "Epoch: 037 | MSE: 2213416796160.00000\n",
+            "    Minibatch MSE: 2213416534016.000\n",
+            "Epoch: 038 | MSE: 4062360109056.00000\n",
+            "    Minibatch MSE: 4062360109056.000\n",
+            "Epoch: 039 | MSE: 7456238338048.00000\n",
+            "    Minibatch MSE: 7456238338048.000\n",
+            "Epoch: 040 | MSE: 13686205841408.00000\n",
+            "    Minibatch MSE: 13686205841408.000\n",
+            "Epoch: 041 | MSE: 25122622668800.00000\n",
+            "    Minibatch MSE: 25122622668800.000\n",
+            "Epoch: 042 | MSE: 46117169397760.00000\n",
+            "    Minibatch MSE: 46117169397760.000\n",
+            "Epoch: 043 | MSE: 84659098615808.00000\n",
+            "    Minibatch MSE: 84659098615808.000\n",
+            "Epoch: 044 | MSE: 155416092737536.00000\n",
+            "    Minibatch MSE: 155416092737536.000\n",
+            "Epoch: 045 | MSE: 285317160501248.00000\n",
+            "    Minibatch MSE: 285317194055680.000\n",
+            "Epoch: 046 | MSE: 523803172012032.00000\n",
+            "    Minibatch MSE: 523803205566464.000\n",
+            "Epoch: 047 | MSE: 961646197473280.00000\n",
+            "    Minibatch MSE: 961646197473280.000\n",
+            "Epoch: 048 | MSE: 1765502812684288.00000\n",
+            "    Minibatch MSE: 1765502946902016.000\n",
+            "Epoch: 049 | MSE: 3241355446845440.00000\n",
+            "    Minibatch MSE: 3241355446845440.000\n",
+            "Epoch: 050 | MSE: 5950989647478784.00000\n",
+            "    Minibatch MSE: 5950989647478784.000\n",
+            "Epoch: 051 | MSE: 10925856708886528.00000\n",
+            "    Minibatch MSE: 10925857782628352.000\n",
+            "Epoch: 052 | MSE: 20059728507830272.00000\n",
+            "    Minibatch MSE: 20059728507830272.000\n",
+            "Epoch: 053 | MSE: 36829619441106944.00000\n",
+            "    Minibatch MSE: 36829619441106944.000\n",
+            "Epoch: 054 | MSE: 67619479776919552.00000\n",
+            "    Minibatch MSE: 67619475481952256.000\n",
+            "Epoch: 055 | MSE: 124150470687064064.00000\n",
+            "    Minibatch MSE: 124150470687064064.000\n",
+            "Epoch: 056 | MSE: 227943208707948544.00000\n",
+            "    Minibatch MSE: 227943208707948544.000\n",
+            "Epoch: 057 | MSE: 418510478134738944.00000\n",
+            "    Minibatch MSE: 418510478134738944.000\n",
+            "Epoch: 058 | MSE: 768400091982594048.00000\n",
+            "    Minibatch MSE: 768400091982594048.000\n",
+            "Epoch: 059 | MSE: 1410812918974382080.00000\n",
+            "    Minibatch MSE: 1410813056413335552.000\n",
+            "Epoch: 060 | MSE: 2590314704865853440.00000\n",
+            "    Minibatch MSE: 2590314704865853440.000\n",
+            "Epoch: 061 | MSE: 4755939195212529664.00000\n",
+            "    Minibatch MSE: 4755939195212529664.000\n",
+            "Epoch: 062 | MSE: 8732142677157478400.00000\n",
+            "    Minibatch MSE: 8732143776669106176.000\n",
+            "Epoch: 063 | MSE: 16032670637415727104.00000\n",
+            "    Minibatch MSE: 16032670637415727104.000\n",
+            "Epoch: 064 | MSE: 29436859772586426368.00000\n",
+            "    Minibatch MSE: 29436857573563170816.000\n",
+            "Epoch: 065 | MSE: 54047729914398900224.00000\n",
+            "    Minibatch MSE: 54047729914398900224.000\n",
+            "Epoch: 066 | MSE: 99234777095527727104.00000\n",
+            "    Minibatch MSE: 99234777095527727104.000\n",
+            "Epoch: 067 | MSE: 182200916263691091968.00000\n",
+            "    Minibatch MSE: 182200916263691091968.000\n",
+            "Epoch: 068 | MSE: 334531919105079902208.00000\n",
+            "    Minibatch MSE: 334531919105079902208.000\n",
+            "Epoch: 069 | MSE: 614221113010367234048.00000\n",
+            "    Minibatch MSE: 614221113010367234048.000\n",
+            "Epoch: 070 | MSE: 1127748282645938700288.00000\n",
+            "    Minibatch MSE: 1127748212277194522624.000\n",
+            "Epoch: 071 | MSE: 2070617045188877484032.00000\n",
+            "    Minibatch MSE: 2070617045188877484032.000\n",
+            "Epoch: 072 | MSE: 3801784275663958573056.00000\n",
+            "    Minibatch MSE: 3801783994188981862400.000\n",
+            "Epoch: 073 | MSE: 6980321028395648417792.00000\n",
+            "    Minibatch MSE: 6980319902495741575168.000\n",
+            "Epoch: 074 | MSE: 12816320175672913821696.00000\n",
+            "    Minibatch MSE: 12816320175672913821696.000\n",
+            "Epoch: 075 | MSE: 23531596283386993311744.00000\n",
+            "    Minibatch MSE: 23531596283386993311744.000\n",
+            "Epoch: 076 | MSE: 43205553241156495605760.00000\n",
+            "    Minibatch MSE: 43205553241156495605760.000\n",
+            "Epoch: 077 | MSE: 79328232297952628965376.00000\n",
+            "    Minibatch MSE: 79328241305151883706368.000\n",
+            "Epoch: 078 | MSE: 145651870311910213681152.00000\n",
+            "    Minibatch MSE: 145651888326308723163136.000\n",
+            "Epoch: 079 | MSE: 267426466047434984259584.00000\n",
+            "    Minibatch MSE: 267426502076232003223552.000\n",
+            "Epoch: 080 | MSE: 491012767623021441581056.00000\n",
+            "    Minibatch MSE: 491012767623021441581056.000\n",
+            "Epoch: 081 | MSE: 901532086616500685766656.00000\n",
+            "    Minibatch MSE: 901532086616500685766656.000\n",
+            "Epoch: 082 | MSE: 1655273183170082719662080.00000\n",
+            "    Minibatch MSE: 1655273183170082719662080.000\n",
+            "Epoch: 083 | MSE: 3039191878712136417935360.00000\n",
+            "    Minibatch MSE: 3039191878712136417935360.000\n",
+            "Epoch: 084 | MSE: 5580159105501965376815104.00000\n",
+            "    Minibatch MSE: 5580158529041213073391616.000\n",
+            "Epoch: 085 | MSE: 10245546478231683302686720.00000\n",
+            "    Minibatch MSE: 10245546478231683302686720.000\n",
+            "Epoch: 086 | MSE: 18811509991023084289654784.00000\n",
+            "    Minibatch MSE: 18811511143944588896501760.000\n",
+            "Epoch: 087 | MSE: 34539199376581829570068480.00000\n",
+            "    Minibatch MSE: 34539199376581829570068480.000\n",
+            "Epoch: 088 | MSE: 63416285951888972956303360.00000\n",
+            "    Minibatch MSE: 63416285951888972956303360.000\n",
+            "Epoch: 089 | MSE: 116436568016273564472705024.00000\n",
+            "    Minibatch MSE: 116436586463017638182256640.000\n",
+            "Epoch: 090 | MSE: 213785404495764317829857280.00000\n",
+            "    Minibatch MSE: 213785404495764317829857280.000\n",
+            "Epoch: 091 | MSE: 392524356434721922411921408.00000\n",
+            "    Minibatch MSE: 392524319541233774992818176.000\n",
+            "Epoch: 092 | MSE: 720701083091075405598162944.00000\n",
+            "    Minibatch MSE: 720701083091075405598162944.000\n",
+            "Epoch: 093 | MSE: 1323255787904429182093885440.00000\n",
+            "    Minibatch MSE: 1323255787904429182093885440.000\n",
+            "Epoch: 094 | MSE: 2429587457808952366150451200.00000\n",
+            "    Minibatch MSE: 2429587015087094597121212416.000\n",
+            "Epoch: 095 | MSE: 4460885213790385626626916352.00000\n",
+            "    Minibatch MSE: 4460884918642480447274090496.000\n",
+            "Epoch: 096 | MSE: 8190486594988561267569983488.00000\n",
+            "    Minibatch MSE: 8190486004692750908864331776.000\n",
+            "Epoch: 097 | MSE: 15038285159143589942344548352.00000\n",
+            "    Minibatch MSE: 15038288700918452094578458624.000\n",
+            "Epoch: 098 | MSE: 27611306119569910297331236864.00000\n",
+            "    Minibatch MSE: 27611306119569910297331236864.000\n",
+            "Epoch: 099 | MSE: 50696228687675748526980071424.00000\n",
+            "    Minibatch MSE: 50696228687675748526980071424.000\n",
+            "Epoch: 100 | MSE: 93081687383677763053152108544.00000\n"
+          ]
+        },
+        {
+          "output_type": "display_data",
+          "data": {
+            "text/plain": [
+              "<Figure size 640x480 with 1 Axes>"
+            ],
+            "image/png": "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82lxAADAvzw9Khad+qlwUDl8+LBKSkrKHXe5XDpy5IhPigIAAIERciMq3bp10xNPPKENGzZ4jq1fv16DBw9W9+7dfVocAADwr3wLL58vVSKozJw5U/Xq1VNKSoocDoccDoeuv/56JSYm6m9/+5s/agQAAH5SNqJiveXzpUo89VOnTh19+eWX2r17t3bs2CFJatGihZo3b+7z4gAAgH9ZvUel0lU1a9ZMzZo1k8vl0tatW3XixAnVrFnTl7UBAAA/C7kelREjRui9996TdLaB9qabblLbtm2VlJSkpUuX+ro+AADgR/mhFlQ+/fRTXXPNNZKkf/7zn9q7d69+/vlnjRw5UmPHjvV5gQAAwH8Kzlh7ZdoKB5Vjx46pXr16kqQvv/xS9913n5o3b67HHntMW7du9XmBAADAf0qnfqy610+Fg0piYqK2b98ul8ulRYsW6ZZbbpEknTp1SnZ75XddnDhxomw2m0aMGFHpzwAAABVTYPHHkytc1YABA3Tfffepfv36stlsnrVTVq9erRYtWlSqiLVr1+qdd95R69atK/X9AACgckKuR+XFF1/U3/72Nw0cOFArVqyQw+GQJNntdo0ePbrCBRQUFCg1NVXvvvsuTw0BABBAhmGUPfUTKiMqknTPPfeUO5aWllapAtLT09W7d291795dr776aqU+AwAAVNypIpcM4+zXsaGy4JsvzZ07Vxs2bNDatWsv6nqn0ymn0+l5n5eX56/SAAAIeaWjKfYwm6pFVHiSJSBMq+rAgQMaPny4Zs+erWrVql3U90yYMEHx8fGeV1JSkp+rBAAgdHn2+XGEy2azmVzNhZkWVNavX6/s7Gy1bdtW4eHhCg8P17Jly/TGG28oPDxcLper3PeMGTNGubm5nteBAwdMqBwAgNBg9VVpJROnfrp161Zu3ZUBAwaoRYsW+tOf/nTBR51LN0EEAACXzur7/EiVDCput1t79uxRdna23G6317kbb7zxoj4jNjZWrVq18joWExOjhISEcscBAIDvFTjPrUobSiMqq1at0oMPPqj9+/fLKG0VPsdms11wygYAAFhPvsUXe5MqEVQGDRqklJQUffHFF55F33yFTQ0BAAickOxR2b17tz799FNdccUV/qgHAAAESDD0qFT4qZ/27dtrz549/qgFAAAEUEiOqAwdOlRPPfWUsrKylJycrIgI75Xs2K8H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SvL9rpG9W9dX79b1ff65AACgYkyNdZGRkbruuuuUkZHhOeZ2u5WRkaEOHTqUu97hcCguLs7rBQAAQpfpUz+jRo1SWlqaUlJSdP3112vatGkqLCzUgAEDzC4NAACYzPSg0r9/fx09elTPP/+8srKydO2112rRokXlGmwBAEDVY/o6KpeCdVQAAAg+Ffn7TesxAACwLIIKAACwLIIKAACwLIIKAACwLIIKAACwLIIKAACwLIIKAACwLIIKAACwLIIKAACwLIIKAACwLNP3+rkUpav/5+XlmVwJAAC4WKV/ty9mF5+gDir5+fmSpKSkJJMrAQAAFZWfn6/4+PjfvCaoNyV0u906dOiQYmNjZbPZfPrZeXl5SkpK0oEDB9jw0M+414HDvQ4c7nXgcK8Dx1f32jAM5efnq0GDBgoL++0ulKAeUQkLC1PDhg39+jPi4uL4Fz9AuNeBw70OHO514HCvA8cX9/o/jaSUopkWAABYFkEFAABYFkHlVzgcDr3wwgtyOBxmlxLyuNeBw70OHO514HCvA8eMex3UzbQAACC0MaICAAAsi6ACAAAsi6ACAAAsi6ByAW+99ZYaN26satWqqX379lqzZo3ZJQW9CRMmqF27doqNjVXdunV15513aufOnV7XnDlzRunp6UpISFD16tXVr18/HTlyxKSKQ8fEiRNls9k0YsQIzzHute8cPHhQDz30kBISEhQVFaXk5GStW7fOc94wDD3//POqX7++oqKi1L17d+3evdvEioOTy+XSuHHj1KRJE0VFRalp06Z65ZVXvJZg515X3vLly9WnTx81aNBANptNn3/+udf5i7m3OTk5Sk1NVVxcnGrUqKHHH39cBQUFl16cAS9z5841IiMjjZkzZxo//fST8cc//tGoUaOGceTIEbNLC2q33XabMWvWLGPbtm3Gpk2bjF69ehmNGjUyCgoKPNcMGjTISEpKMjIyMox169YZN9xwg9GxY0cTqw5+a9asMRo3bmy0bt3aGD58uOc499o3cnJyjMsuu8x49NFHjdWrVxt79+41Fi9ebOzZs8dzzcSJE434+Hjj888/NzZv3mz07dvXaNKkiXH69GkTKw8+48ePNxISEoyFCxca+/btMz755BOjevXqxv/8z/94ruFeV96XX35pjB071vjss88MScb8+fO9zl/Mve3Ro4dxzTXXGKtWrTK+//5744orrjAeeOCBS66NoPIL119/vZGenu5573K5jAYNGhgTJkwwsarQk52dbUgyli1bZhiGYZw8edKIiIgwPvnkE881O3bsMCQZK1euNKvMoJafn280a9bM+Oabb4ybbrrJE1S4177zpz/9yejcufOvnne73Ua9evWM//qv//IcO3nypOFwOIw5c+YEosSQ0bt3b+Oxxx7zOnb33XcbqamphmFwr33pl0HlYu7t9u3bDUnG2rVrPdd89dVXhs1mMw4ePHhJ9TD1c56ioiKtX79e3bt39xwLCwtT9+7dtXLlShMrCz25ubmSpFq1akmS1q9fr+LiYq9736JFCzVq1Ih7X0np6enq3bu31z2VuNe+tGDBAqWkpOjee+9V3bp11aZNG7377rue8/v27VNWVpbXvY6Pj1f79u251xXUsWNHZWRkaNeuXZKkzZs364cfflDPnj0lca/96WLu7cqVK1WjRg2lpKR4runevbvCwsK0evXqS/r5Qb3Xj68dO3ZMLpdLiYmJXscTExP1888/m1RV6HG73RoxYoQ6deqkVq1aSZKysrIUGRmpGjVqeF2bmJiorKwsE6oMbnPnztWGDRu0du3acue4176zd+9eTZ8+XaNGjdKf//xnrV27VsOGDVNkZKTS0tI89/NC/03hXlfM6NGjlZeXpxYtWshut8vlcmn8+PFKTU2VJO61H13Mvc3KylLdunW9zoeHh6tWrVqXfP8JKgi49PR0bdu2TT/88IPZpYSkAwcOaPjw4frmm29UrVo1s8sJaW63WykpKXrttdckSW3atNG2bdv09ttvKy0tzeTqQsvHH3+s2bNn66OPPlLLli21adMmjRgxQg0aNOBehzimfs5Tu3Zt2e32ck8/HDlyRPXq1TOpqtAyZMgQLVy4UEuWLPHa+bpevXoqKirSyZMnva7n3lfc+vXrlZ2drbZt2yo8PFzh4eFatmyZ3njjDYWHhysxMZF77SP169fX1Vdf7XXsqquuUmZmpiR57if/Tbl0zzzzjEaPHq37779fycnJevjhhzVy5EhNmDBBEvfany7m3tarV0/Z2dle50tKSpSTk3PJ95+gcp7IyEhdd911ysjI8Bxzu93KyMhQhw4dTKws+BmGoSFDhmj+/Pn67rvv1KRJE6/z1113nSIiIrzu/c6dO5WZmcm9r6Bu3bpp69at2rRpk+eVkpKi1NRUz9fca9/o1KlTucfsd+3apcsuu0yS1KRJE9WrV8/rXufl5Wn16tXc6wo6deqUwsK8/2TZ7Xa53W5J3Gt/uph726FDB508eVLr16/3XPPdd9/J7Xarffv2l1bAJbXihqC5c+caDofDeP/9943t27cbAwcONGrUqGFkZWWZXVpQGzx4sBEfH28sXbrUOHz4sOd16tQpzzWDBg0yGjVqZHz33XfGunXrjA4dOhgdOnQwserQcf5TP4bBvfaVNWvWGOHh4cb48eON3bt3G7Nnzzaio6ONv//9755rJk6caNSoUcP4xz/+YWzZssW44447eGS2EtLS0ozf/e53nseTP/vsM6N27drGs88+67mGe115+fn5xsaNG42NGzcakowpU6YYGzduNPbv328YxsXd2x49ehht2rQxVq9ebfzwww9Gs2bNeDzZX958802jUaNGRmRkpHH99dcbq1atMrukoCfpgq9Zs2Z5rjl9+rTx5JNPGjVr1jSio6ONu+66yzh8+LB5RYeQXwYV7rXv/POf/zRatWplOBwOo0WLFsaMGTO8zrvdbmPcuHFGYmKi4XA4jG7duhk7d+40qdrglZeXZwwfPtxo1KiRUa1aNePyyy83xo4dazidTs813OvKW7JkyQX/G52WlmYYxsXd2+PHjxsPPPCAUb16dSMuLs4YMGCAkZ+ff8m1sXsyAACwLHpUAACAZRFUAACAZRFUAACAZRFUAACAZRFUAACAZRFUAACAZRFUAACAZRFUAACAZRFUAAQ9m82mzz//3OwyAPgBQQXAJXn00Udls9nKvXr06GF2aQBCQLjZBQAIfj169NCsWbO8jjkcDpOqARBKGFEBcMkcDofq1avn9apZs6aks9My06dPV8+ePRUVFaXLL79cn376qdf3b926Vb///e8VFRWlhIQEDRw4UAUFBV7XzJw5Uy1btpTD4VD9+vU1ZMgQr/PHjh3TXXfdpejoaDVr1kwLFizwnDtx4oRSU1NVp04dRUVFqVmzZuWCFQBrIqgA8Ltx48apX79+2rx5s1JTU3X//fdrx44dkqTCwkLddtttqlmzptauXatPPvlE3377rVcQmT59utLT0zVw4EBt3bpVCxYs0BVXXOH1M1566SXdd9992rJli3r16qXU1FTl5OR4fv727dv11VdfaceOHZo+fbpq164duBsAoPIuef9lAFVaWlqaYbfbjZiYGK/X+PHjDcMwDEnGoEGDvL6nffv2xuDBgw3DMIwZM2YYNWvWNAoKCjznv/jiCyMsLMzIysoyDMMwGjRoYIwdO/ZXa5BkPPfcc573BQUFhiTjq6++MgzDMPr06WMMGDDAN78wgICiRwXAJevataumT5/udaxWrVqerzt06OB1rkOHDtq0aZMkaceOHbrmmmsUExPjOd+pUye53W7t3LlTNptNhw4dUrdu3X6zhtatW3u+jomJUVxcnLKzsyVJgwcPVr9+/bRhwwbdeuutuvPOO9WxY8dK/a4AAougAuCSxcTElJuK8ZWoqKiLui4iIsLrvc1mk9vtliT17NlT+/fv15dffqlvvvlG3bp1U3p6ul5//XWf1wvAt+hRAeB3q1atKvf+qquukiRdddVV2rx5swoLCz3nV6xYobCwMF155ZWKjY1V48aNlZGRcUk11KlTR2lpafr73/+uadOmacaMGZf0eQACgxEVAJfM6XQqKyvL61h4eLinYfWTTz5RSkqKOnfurNmzZ2vNmjV67733JEmpqal64YUXlJaWphdffFFHjx7V0KFD9fDDDysxMVGS9OKLL2rQoEGqW7euevbsqfz8fK1YsUJDhw69qPqef/55XXfddWrZsqWcTqcWLlzoCUoArI2gAuCSLVq0SPXr1/c6duWVV+rnn3+WdPaJnLlz5+rJJ59U/fr1NWfOHF199dWSpOjoaC1evFjDhw9Xu3btFB0drX79+mnKlCmez0pLS9OZM2c0depUPf3006pdu7buueeei64vMjJSY8aM0b/+9S9FRUWpS5cumjt3rg9+cwD+ZjMMwzC7CAChy2azaf78+brzzjvNLgVAEKJHBQAAWBZBBQAAWBY9KgD8itllAJeCERUAAGBZBBUAAGBZBBUAAGBZBBUAAGBZBBUAAGBZBBUAAGBZBBUAAGBZBBUAAGBZBBUAAGBZ/x9aWKPtPEu/0QAAAABJRU5ErkJggg==\n"
+          },
+          "metadata": {}
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "train_pred = model.forward(X_train)\n",
+        "test_pred = model.forward(X_test)\n",
+        "\n",
+        "print('Train MSE: %5f' % loss(train_pred, y_train))\n",
+        "print('Test MSE: %5f' % loss(test_pred, y_test))"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "dAPZNQ_spaHV",
+        "outputId": "3551661e-7c01-4a75-8e7f-3640681cd132"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Train MSE: 93081687383677763053152108544.000000\n",
+            "Test MSE: 144650250497535123922586959872.000000\n"
+          ]
+        }
+      ]
+    }
+  ]
+}
